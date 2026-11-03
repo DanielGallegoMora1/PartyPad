@@ -152,8 +152,26 @@ function giroPantalla() {
 
 const enHorizontal = (giro) => giro % 180 !== 0;
 
-// Los juegos de giroscopio se juegan en horizontal. Si se calibró en vertical y luego se gira la pantalla a
-// horizontal, hay que volver a calibrar con la postura nueva. Devuelve la función para dejar de escuchar.
+const INCLINACION_POSTURA = 0.25; // seno de unos 15°: menos que esto, el móvil está casi plano
+const GIRADO_DE_LADO = 0.7; // seno de unos 45°: un móvil calibrado en vertical y tan de lado se ha puesto en horizontal
+
+// Cómo se sujeta el móvil de verdad (0, 90, 180 o 270, como el giro de la pantalla), a partir de u, el "arriba" del
+// mundo visto desde el móvil. Al sujetarlo, el borde de arriba de lo que se mira queda más alto que el de abajo: en
+// horizontal es uno de los lados del móvil. Así el control va con el móvil aunque la pantalla no haya girado (giro
+// automático desactivado, app instalada bloqueada en vertical...). Casi plano no se sabe, y se usa la pantalla.
+function giroPostura(u) {
+  if (Math.max(Math.abs(u.x), Math.abs(u.y)) < INCLINACION_POSTURA) return giroPantalla();
+  if (Math.abs(u.x) > Math.abs(u.y)) return u.x > 0 ? 90 : 270;
+  return u.y > 0 ? 0 : 180;
+}
+
+// Los juegos de giroscopio se juegan en horizontal: si se calibró en vertical y luego se pone el móvil de lado, hay
+// que volver a calibrar con la postura nueva. Esto lo ve el sensor aunque la pantalla no gire.
+const seHaPuestoEnHorizontal = (neutro, u) =>
+  neutro && !enHorizontal(neutro.giro) && Math.abs(u.x) > GIRADO_DE_LADO && Math.abs(u.x) > Math.abs(u.y);
+
+// Y si la pantalla gira a horizontal, también. Devuelve la función para dejar de escuchar.
+
 function alPonerEnHorizontal(neutro, recalibrar) {
   const alGirar = () => {
     const actual = neutro();
@@ -169,7 +187,7 @@ function alPonerEnHorizontal(neutro, recalibrar) {
 // La postura con la que se empieza cuenta como plana, para no tener que sujetar el móvil horizontal.
 // Se calcula con el vector de gravedad y no restando ángulos: así funciona igual aunque el móvil esté casi
 // vertical, donde beta y gamma dan saltos. Si al calibrar el móvil está en horizontal, los ejes se giran con
-// la pantalla; si gira después (al inclinarlo mucho), se mantienen, para que el control no cambie a mitad.
+// él (ver giroPostura); si gira después (al inclinarlo mucho), se mantienen, para que el control no cambie a mitad.
 // Solo se recalibra al pasar de vertical a horizontal, que es como se juega.
 // alCambiar(x, y) para pintar el nivel; alEnviar(x, y) cuando hay que mandarlo al servidor.
 export function medirInclinacion({ alCambiar, alEnviar }) {
@@ -186,7 +204,8 @@ export function medirInclinacion({ alCambiar, alEnviar }) {
     if (e.beta == null || e.gamma == null) return;
     ultimaLectura = performance.now();
     const u = arriba(e.beta, e.gamma);
-    neutro ??= { ...ejes(u), giro: giroPantalla() };
+    if (seHaPuestoEnHorizontal(neutro, u)) neutro = null;
+    neutro ??= { ...ejes(u), giro: giroPostura(u) };
     // La bola rueda hacia donde baja el móvil: al contrario de "arriba".
     const px = limitar(-punto(u, neutro.e1) / escala);
     const py = limitar(punto(u, neutro.e2) / escala);
@@ -273,7 +292,9 @@ export function medirApuntado({ alCambiar, alEnviar }) {
   function alOrientar(e) {
     if (e.alpha == null || e.beta == null || e.gamma == null) return;
     ultimaLectura = performance.now();
-    const giroInicial = neutro?.giro ?? giroPantalla();
+    const u = arriba(e.beta, e.gamma);
+    if (seHaPuestoEnHorizontal(neutro, u)) neutro = null;
+    const giroInicial = neutro?.giro ?? giroPostura(u);
     const { rumbo, elevacion } = direccion(e.alpha, e.beta, e.gamma, giroInicial);
     neutro ??= { rumbo, elevacion, giro: giroInicial };
     const giro = ((rumbo - neutro.rumbo + 540) % 360) - 180; // de -180 a 180, sin saltos al pasar por 0

@@ -62,8 +62,13 @@ function mostrar(vista) {
   const horizontal =
     EN_HORIZONTAL.includes(vista) || (['instrucciones', 'cuenta'].includes(vista) && EN_HORIZONTAL.includes(controlActual));
   document.body.toggleAttribute('data-horizontal', horizontal);
+  if (!horizontal) document.body.removeAttribute('data-sin-girar');
   orientar(horizontal ? 'landscape' : 'portrait');
 }
+
+// Con el giro automático desactivado, la pantalla no pasa a horizontal: se quita el aviso hasta acabar la ronda.
+// El control va igual, porque los sensores miran cómo se sujeta el móvil y no la pantalla.
+$('sin-girar').addEventListener('click', () => document.body.setAttribute('data-sin-girar', ''));
 
 const EN_HORIZONTAL = ['inclinar', 'apuntar'];
 let orientacionPedida = null;

@@ -164,7 +164,7 @@ legend {
 .paleta {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 0.5rem;
+  gap: 0.8rem; /* deja sitio al anillo del elegido, que sobresale unos 6 px */
 }
 
 .paleta label {
@@ -206,8 +206,9 @@ legend {
 }
 
 .paleta label:has(input:checked) {
-  transform: scale(1.12);
-  box-shadow: 0 0 0 4px var(--fondo), 0 0 0 7px #fff;
+  z-index: 1; /* el anillo, por encima de los vecinos */
+  transform: scale(1.06);
+  box-shadow: 0 0 0 3px var(--fondo), 0 0 0 5px #fff;
 }
 
 .paleta label:has(input:focus-visible) {
@@ -565,7 +566,7 @@ body[data-horizontal][data-vista='instrucciones'] .aviso-horizontal {
 }
 
 @media (orientation: portrait) and (pointer: coarse) {
-  body[data-horizontal]:is([data-vista='cuenta'], [data-vista='inclinar'], [data-vista='apuntar']) .girar {
+  body[data-horizontal]:not([data-sin-girar]):is([data-vista='cuenta'], [data-vista='inclinar'], [data-vista='apuntar']) .girar {
     display: flex;
   }
 }

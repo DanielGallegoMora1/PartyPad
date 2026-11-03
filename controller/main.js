@@ -23,6 +23,7 @@ let colorElegido = null;
 let coloresOcupados = new Set();
 let pulsado = false;
 let medicion = null; // medición del sensor mientras se juega un minijuego de agitar o inclinar
+let controlActual = null; // control del minijuego de la ronda
 
 // Almacenamiento: si el navegador no lo permite, solo se pierde la reconexión automática.
 const guardado = {
@@ -57,6 +58,24 @@ function mostrar(vista) {
   document.body.dataset.vista = vista;
   // La franja de avisos del minijuego solo tiene sentido mientras se juega.
   if (!['agitar', 'inclinar', 'apuntar', 'meta', 'dibujar', 'votar'].includes(vista)) pista(null);
+  // Los juegos de giroscopio se juegan en horizontal, desde las instrucciones hasta el final de la ronda.
+  const horizontal =
+    EN_HORIZONTAL.includes(vista) || (['instrucciones', 'cuenta'].includes(vista) && EN_HORIZONTAL.includes(controlActual));
+  document.body.toggleAttribute('data-horizontal', horizontal);
+  orientar(horizontal ? 'landscape' : 'portrait');
+}
+
+const EN_HORIZONTAL = ['inclinar', 'apuntar'];
+let orientacionPedida = null;
+
+// Solo Android deja fijar la orientación, y solo en pantalla completa o con el mando instalado como app. Si no se
+// puede, el mando pide con un aviso que se gire el móvil.
+function orientar(modo) {
+  if (modo === orientacionPedida) return;
+  orientacionPedida = modo;
+  try {
+    screen.orientation?.lock?.(modo).catch(() => {});
+  } catch {}
 }
 
 function ponerColor(indice) {
@@ -459,7 +478,6 @@ const SIN_SENSOR = {
   inclinar: 'Sin sensor de movimiento: arrastra el dedo por el círculo para mover tu bola.',
   apuntar: 'Sin sensor de movimiento: arrastra el dedo por el recuadro para apuntar.',
 };
-let controlActual = null;
 
 // En iOS, si aún no se ha dado permiso de movimiento, se ofrece el botón para darlo.
 function pintarPermiso(control) {

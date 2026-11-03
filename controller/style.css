@@ -1,4 +1,5 @@
-/* Mando: móvil en vertical, usable con una mano. El color del jugador llega en --jugador. */
+/* Mando: móvil en vertical, usable con una mano, salvo en los juegos de giroscopio, que van en horizontal.
+   El color del jugador llega en --jugador. */
 
 :root {
   --jugador: var(--acento);
@@ -472,6 +473,101 @@ body[data-vista='apuntar'] .vista-apuntar {
 
 .vista-apuntar .boton-secundario {
   flex: none;
+}
+
+/* Juegos de giroscopio en horizontal: el control a la izquierda y lo demás a la derecha */
+
+.aviso-horizontal {
+  display: none;
+  max-width: 22rem;
+  color: var(--acento-2);
+}
+
+body[data-horizontal][data-vista='instrucciones'] .aviso-horizontal {
+  display: block;
+}
+
+@media (orientation: landscape) and (max-height: 36rem) {
+  body[data-vista='inclinar'] .vista-inclinar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 18rem);
+    align-content: center;
+    justify-content: center;
+    justify-items: center;
+    gap: 0.75rem 2.5rem;
+    padding-top: max(3.5rem, env(safe-area-inset-top));
+    padding-left: max(1.5rem, env(safe-area-inset-left));
+    padding-right: max(1.5rem, env(safe-area-inset-right));
+  }
+
+  .vista-inclinar .nivel {
+    grid-row: span 3;
+    width: min(45vw, calc(100dvh - 5rem));
+  }
+
+  body[data-vista='apuntar'] .vista-apuntar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr auto auto auto 1fr;
+    justify-items: center;
+    gap: 0.75rem 1.5rem;
+    padding-top: max(3.5rem, env(safe-area-inset-top));
+    padding-left: max(1.5rem, env(safe-area-inset-left));
+    padding-right: max(1.5rem, env(safe-area-inset-right));
+  }
+
+  .vista-apuntar .mira {
+    grid-row: 2;
+    width: min(100%, calc((100dvh - 12rem) * 16 / 9));
+    margin-top: 0;
+  }
+
+  .vista-apuntar .suave {
+    grid-row: 3;
+  }
+
+  .vista-apuntar .boton-secundario {
+    grid-row: 4;
+  }
+
+  .vista-apuntar .hueco-disparo {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    min-height: 0;
+  }
+}
+
+/* Aviso de girar el móvil: tapa el control mientras el móvil siga en vertical */
+
+.girar {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1.5rem;
+  background: var(--fondo);
+  text-align: center;
+}
+
+.girar-icono {
+  font-size: 5rem;
+  animation: girar-movil 1.6s ease-in-out infinite;
+}
+
+@keyframes girar-movil {
+  0%, 20% { rotate: 0deg; }
+  50%, 70% { rotate: -90deg; }
+  100% { rotate: 0deg; }
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  body[data-horizontal]:is([data-vista='cuenta'], [data-vista='inclinar'], [data-vista='apuntar']) .girar {
+    display: flex;
+  }
 }
 
 /* Opciones: 4 botones de colores con forma, en cuadrícula de 2 × 2 (Quiz y Colores) */

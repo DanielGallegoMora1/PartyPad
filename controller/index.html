@@ -77,6 +77,7 @@
     <p id="instr-texto" class="suave"></p>
     <button id="activar-movimiento" class="boton boton-grande" type="button" hidden>Activar el movimiento</button>
     <p id="sin-movimiento" class="suave aviso-sensor" hidden>Sin sensor de movimiento: toca la pantalla muy rápido para avanzar.</p>
+    <p class="aviso-horizontal">📱 Este minijuego se juega con el móvil en horizontal</p>
   </section>
 
   <section class="vista vista-cuenta">
@@ -172,6 +173,13 @@
   </section>
 
   <p id="pista-juego" class="pista-juego" role="status" hidden></p>
+
+  <!-- En los juegos de giroscopio, si el móvil está en vertical -->
+  <div class="girar" role="status">
+    <span class="girar-icono" aria-hidden="true">📱</span>
+    <p class="agitar-texto">Gira el móvil</p>
+    <p class="suave">Este minijuego se juega en horizontal</p>
+  </div>
   <div id="aviso-pantalla" class="aviso-pantalla" role="status" hidden>La pantalla grande se ha desconectado</div>
   <div id="reconectando" class="reconectando" hidden><p>Reconectando…</p></div>
 

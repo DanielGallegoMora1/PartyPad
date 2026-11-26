@@ -45,7 +45,7 @@ export class Dibuja extends Phaser.Scene {
       const marco = this.add.rectangle(x, j.lienzo.y + tam / 2, tam + 8, tam + 8, j.color).setStrokeStyle(0);
       const papel = this.add.rectangle(x, j.lienzo.y + tam / 2, tam, tam, 0xffffff);
       j.g = this.add.graphics();
-      const etiqueta = this.add.text(x, j.lienzo.y + tam + 14, `${cara(j)} ${j.name}`, estilo(Math.max(12, lado * 0.075), TEXTO)).setOrigin(0.5, 0.5);
+      const etiqueta = this.add.text(x, j.lienzo.y + tam + 14, j.foto ? j.name : `${cara(j)} ${j.name}`, estilo(Math.max(12, lado * 0.075), TEXTO)).setOrigin(0.5, 0.5);
       if (etiqueta.width > tam) etiqueta.setScale(tam / etiqueta.width);
       j.marca = this.add.text(x + tam / 2 - 4, j.lienzo.y + 4, '', estilo(Math.max(14, tam * 0.12), TEXTO_OSCURO, '700')).setOrigin(1, 0);
       j.marco = marco;

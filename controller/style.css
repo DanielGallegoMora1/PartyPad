@@ -144,6 +144,79 @@ legend {
   animation: botar-suave 2.4s ease-in-out infinite;
 }
 
+/* Botón para hacerse una foto de perfil, debajo de la vista previa */
+.boton-foto {
+  align-self: center;
+  margin-top: -0.25rem;
+  padding: 0.5rem 1.1rem;
+  border-radius: 999px;
+  border: 1px solid var(--tarjeta-borde);
+  background: var(--fondo-2);
+  color: var(--texto);
+  font: 600 0.95rem var(--fuente);
+  cursor: pointer;
+}
+
+.boton-foto.elegido {
+  background: color-mix(in srgb, var(--jugador) 45%, var(--fondo-2));
+  border-color: #fff;
+}
+
+.boton-foto:focus-visible {
+  outline: 3px solid var(--acento-2);
+  outline-offset: 3px;
+}
+
+/* Cámara para la foto de perfil: tapa todo el mando */
+.camara {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: max(1.5rem, env(safe-area-inset-top)) 1.5rem max(1.5rem, env(safe-area-inset-bottom));
+  background: var(--fondo);
+  text-align: center;
+}
+
+.camara h2 {
+  margin: 0;
+}
+
+/* Lo que se ve es un círculo, como se verá el avatar; la foto guarda el cuadrado entero */
+.camara-marco {
+  position: relative;
+  width: min(72vw, 42dvh, 18rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 0.3rem solid var(--jugador);
+  background: var(--fondo-2);
+  box-shadow: var(--sombra);
+}
+
+.camara-video,
+.camara-foto {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* La cámara frontal se ve como un espejo, que es lo natural para un selfi */
+.camara-video {
+  transform: scaleX(-1);
+}
+
+.camara-botones {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: min(100%, 20rem);
+}
+
 @keyframes botar-suave {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-0.4rem); }
@@ -163,7 +236,7 @@ legend {
 .paleta {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 0.5rem;
+  gap: 0.8rem; /* deja sitio al anillo del elegido, que sobresale unos 6 px */
 }
 
 .paleta label {
@@ -205,8 +278,9 @@ legend {
 }
 
 .paleta label:has(input:checked) {
-  transform: scale(1.12);
-  box-shadow: 0 0 0 4px var(--fondo), 0 0 0 7px #fff;
+  z-index: 1; /* el anillo, por encima de los vecinos */
+  transform: scale(1.06);
+  box-shadow: 0 0 0 3px var(--fondo), 0 0 0 5px #fff;
 }
 
 .paleta label:has(input:focus-visible) {
@@ -292,6 +366,38 @@ body[data-vista='partida'] .jugador-partida,
 body[data-vista='resultados'] .jugador-partida,
 body[data-vista='podio'] .jugador-partida {
   display: flex;
+}
+
+/* Las vistas centradas dejan arriba el sitio de la ficha (2,2rem más el margen), para que no tape el texto */
+:root {
+  --hueco-ficha: calc(max(1rem, env(safe-area-inset-top)) + 3.5rem);
+}
+
+body[data-vista='instrucciones'] .vista-instrucciones,
+body[data-vista='cuenta'] .vista-cuenta,
+body[data-vista='inclinar'] .vista-inclinar,
+body[data-vista='opciones'] .vista-opciones,
+body[data-vista='votar'] .vista-votar,
+body[data-vista='meta'] .vista-meta,
+body[data-vista='partida'] .vista-partida {
+  padding-top: var(--hueco-ficha);
+}
+
+/* En resultados y podio, el aviso del pie va fijo abajo y lo demás queda centrado en la pantalla, con el mismo
+   hueco arriba (la ficha) que abajo (el aviso) */
+body[data-vista='resultados'] .vista-resultados,
+body[data-vista='podio'] .vista-podio {
+  padding-top: var(--hueco-ficha);
+  padding-bottom: var(--hueco-ficha);
+}
+
+.vista-resultados .pie,
+.vista-podio .pie {
+  position: fixed;
+  left: 1.5rem;
+  right: 1.5rem;
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  margin: 0;
 }
 
 .vista-instrucciones,

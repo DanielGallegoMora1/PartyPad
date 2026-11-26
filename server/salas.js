@@ -9,6 +9,8 @@ import { minijuegosPartida } from './minijuegos/index.js';
 
 export const MAX_JUGADORES = COLORES.length; // 16: cada jugador tiene un color distinto
 const MAX_NOMBRE = 16; // en caracteres
+const MAX_FOTO = 40_000; // caracteres del data URL de la foto de perfil (unos 30 KB de JPEG; el mando la deja en ~10)
+const FORMATO_FOTO = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
 const ESPERA_JUGADOR = 30_000; // para reconectarse antes de perder el sitio en el lobby
 const ESPERA_PANTALLA = 10 * 60_000; // sin pantalla, la sala se cierra
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // sin I ni O, que se confunden con 1 y 0
@@ -36,7 +38,11 @@ export function crearSala() {
 export const buscarSala = (code) => salas.get(String(code ?? '').toUpperCase());
 
 // Lo que pueden ver la pantalla y los mandos de un jugador: sin token ni socket.
-const publico = (j) => ({ id: j.id, name: j.name, color: j.color, avatar: j.avatar, connected: j.socket !== null });
+// photo es la foto de perfil (data URL de un JPEG) o null si usa un emoji.
+const publico = (j) => ({ id: j.id, name: j.name, color: j.color, avatar: j.avatar, photo: j.photo, connected: j.socket !== null });
+
+// Solo se acepta un JPEG en base64 y pequeño: la pantalla la pinta tal cual, y así no se cuela otra cosa.
+const fotoValida = (photo) => typeof photo === 'string' && photo.length <= MAX_FOTO && FORMATO_FOTO.test(photo);
 
 function limpiarNombre(name) {
   return typeof name === 'string' ? [...name.trim()].slice(0, MAX_NOMBRE).join('') : '';
@@ -49,7 +55,7 @@ export class Sala {
     this.host = null;
     this.state = 'lobby'; // lobby | jugando
     this.partida = null;
-    this.jugadores = new Map(); // id → { id, name, color, avatar, token, socket, timer }
+    this.jugadores = new Map(); // id → { id, name, color, avatar, photo, token, socket, timer }
     this.observadores = new Set(); // mandos que eligen nombre y avatar, para avisarles de los avatares libres
     this.packs = new Set(); // ids de los packs que la pantalla tiene descargados
     this.timerCierre = null;
@@ -66,7 +72,7 @@ export class Sala {
       exists: true,
       state: this.state,
       full: this.jugadores.size >= MAX_JUGADORES,
-      takenAvatars: [...this.jugadores.values()].map((j) => j.avatar),
+      takenAvatars: [...this.jugadores.values()].map((j) => j.avatar).filter((a) => a !== null),
       takenColors: [...this.jugadores.values()].map((j) => j.color),
     };
   }
@@ -175,22 +181,29 @@ export class Sala {
     socket.observando = null;
   }
 
-  // El jugador elige nombre, avatar y color, sin repetir ni avatar ni color. Sin color, se le da el primero libre.
-  unir(socket, name, avatar, color) {
+  // El jugador elige nombre, avatar (o foto) y color, sin repetir ni avatar ni color. Sin color, se le da el primero
+  // libre. Con foto, el avatar es null: la foto ocupa su lugar y no quita ningún emoji a los demás.
+  unir(socket, name, avatar, color, photo) {
     if (this.state !== 'lobby') return { error: 'started' };
     if (this.jugadores.size >= MAX_JUGADORES) return { error: 'full' };
     name = limpiarNombre(name);
     if (!name) return { error: 'invalid_name' };
-    if (!Number.isInteger(avatar) || avatar < 0 || avatar >= AVATARES.length) return { error: 'invalid_avatar' };
     const otros = [...this.jugadores.values()];
-    if (otros.some((j) => j.avatar === avatar)) return { error: 'avatar_taken' };
+    if (photo !== undefined && photo !== null) {
+      if (!fotoValida(photo)) return { error: 'invalid_photo' };
+      avatar = null;
+    } else {
+      photo = null;
+      if (!Number.isInteger(avatar) || avatar < 0 || avatar >= AVATARES.length) return { error: 'invalid_avatar' };
+      if (otros.some((j) => j.avatar === avatar)) return { error: 'avatar_taken' };
+    }
     if (color === undefined || color === null) color = COLORES.findIndex((_, i) => !otros.some((j) => j.color === i));
     if (!Number.isInteger(color) || color < 0 || color >= COLORES.length) return { error: 'invalid_color' };
     if (otros.some((j) => j.color === color)) return { error: 'color_taken' };
 
     let id = 1;
     while (this.jugadores.has(id)) id++;
-    const j = { id, name, color, avatar, token: randomUUID(), socket, timer: null };
+    const j = { id, name, color, avatar, photo, token: randomUUID(), socket, timer: null };
     this.jugadores.set(id, j);
     this.dejarDeObservar(socket);
     socket.sala = this;

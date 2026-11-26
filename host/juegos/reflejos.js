@@ -4,7 +4,7 @@
 // retraso en la pantalla es tiempo de reacción que se les cuenta a los jugadores.
 import * as Phaser from '/lib/phaser/phaser.esm.min.js';
 import * as sonido from '../sonido.js';
-import { cara, confeti, estilo, jugadoresDe, texturas } from './comun.js';
+import { confeti, estilo, jugadoresDe, retrato, texturas } from './comun.js';
 
 const MADERA = 0x8b5a2b;
 const MADERA_OSCURA = 0x5c3a1a;
@@ -118,7 +118,7 @@ export class Reflejos extends Phaser.Scene {
     const titulo = this.add.text(0, -h / 2 + h * 0.13, 'SE BUSCA', estilo(w * 0.12, TINTA, '700')).setOrigin(0.5);
     const r = Math.min(w * 0.17, h * 0.13);
     const avatar = this.add.circle(0, -h / 2 + h * 0.36, r, j.color).setStrokeStyle(3, 0x4a2c12);
-    const emoji = this.add.text(0, -h / 2 + h * 0.36, cara(j), estilo(r * 1.1)).setOrigin(0.5);
+    const emoji = retrato(this, 0, -h / 2 + h * 0.36, r, j, estilo(r * 1.1));
     const nombre = this.add.text(0, -h / 2 + h * 0.57, j.name, estilo(w * 0.1, TINTA, '700')).setOrigin(0.5);
     if (nombre.width > w * 0.86) nombre.setScale((w * 0.86) / nombre.width);
     const tiempo = this.add.text(0, -h / 2 + h * 0.74, '', estilo(w * 0.14, TINTA, '700')).setOrigin(0.5);

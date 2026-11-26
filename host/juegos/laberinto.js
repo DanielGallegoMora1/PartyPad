@@ -2,6 +2,7 @@
 // bolas 20 veces por segundo. Aquí se interpolan para que rueden suaves a 60 fps.
 import * as Phaser from '/lib/phaser/phaser.esm.min.js';
 import * as sonido from '../sonido.js';
+import { retrato } from './comun.js';
 
 const PANEL = 0x1f1747;
 const PARED = 0xc9c1ee;
@@ -13,7 +14,6 @@ const MEDALLAS = [0xffd23f, 0xd9d9e8, 0xe0975a]; // oro, plata y bronce; el rest
 const SUAVIZADO = 15;
 
 const numero = (hex) => Phaser.Display.Color.HexStringToColor(hex).color;
-const inicial = (nombre) => [...nombre][0]?.toUpperCase() ?? '?';
 
 export class Laberinto extends Phaser.Scene {
   init({ jugadores = [], inicio = {} }) {
@@ -142,9 +142,7 @@ export class Laberinto extends Phaser.Scene {
       this.add.circle(r * 0.15, r * 0.3, r, 0x000000, 0.35),
       this.add.circle(0, 0, r, c.color),
       this.add.circle(-r * 0.35, -r * 0.38, r * 0.3, 0xffffff, 0.35),
-      this.add
-        .text(0, 0, c.emoji ?? inicial(c.name), { fontFamily: 'Fredoka', fontSize: `${Math.round(r * 1.05)}px`, fontStyle: '700', color: TEXTO_OSCURO })
-        .setOrigin(0.5),
+      retrato(this, 0, 0, r, c, { fontFamily: 'Fredoka', fontSize: `${Math.round(r * 1.05)}px`, fontStyle: '700', color: TEXTO_OSCURO }),
     ]);
     c.ficha.setVisible(!c.puesto && c.x !== null);
     if (c.x !== null) c.ficha.setPosition(this.px(c.x), this.py(c.y));
@@ -168,9 +166,7 @@ export class Laberinto extends Phaser.Scene {
         .text(x - s * 0.55, y, `${c.puesto}º`, { fontFamily: 'Fredoka', fontSize: `${Math.round(s * 0.3)}px`, fontStyle: '700', color: TEXTO_OSCURO })
         .setOrigin(0.5);
       const bola = this.add.circle(x + s * 0.25, y, s * 0.42, c.color);
-      const letra = this.add
-        .text(x + s * 0.25, y, c.emoji ?? inicial(c.name), { fontFamily: 'Fredoka', fontSize: `${Math.round(s * 0.42)}px`, fontStyle: '700', color: TEXTO_OSCURO })
-        .setOrigin(0.5);
+      const letra = retrato(this, x + s * 0.25, y, s * 0.42, c, { fontFamily: 'Fredoka', fontSize: `${Math.round(s * 0.42)}px`, fontStyle: '700', color: TEXTO_OSCURO });
       this.objetos.push(medalla, puesto, bola, letra);
     });
   }

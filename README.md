@@ -14,7 +14,7 @@ Profesor: José Ramón Sánchez Palomares · Temática elegida: **Videojuego**
 ## Cómo funciona
 
 1. El PC conectado al proyector abre PartyPad y crea una sala con un código de 4 letras y un QR.
-2. Cada jugador escanea el QR con el móvil, elige nombre, avatar y color y aparece en el lobby (máximo 16).
+2. Cada jugador escanea el QR con el móvil, elige nombre, avatar (o se hace una foto con la cámara del móvil) y color y aparece en el lobby (máximo 16).
 3. Se juegan varias rondas de minijuegos cortos controlados con los sensores del móvil.
 4. Al final se muestra un podio con la clasificación.
 
@@ -69,7 +69,7 @@ Los diagramas también están como imagen en [`docs/diagramas/png`](docs/diagram
 
 - **Servidor:** Node.js con Express y `ws`
 - **Pantalla principal:** Phaser 3 y `qrcode`
-- **Mando:** HTML, CSS y JavaScript con las APIs DeviceMotion/DeviceOrientation y Vibration, y un Service Worker
+- **Mando:** HTML, CSS y JavaScript con las APIs DeviceMotion/DeviceOrientation, Vibration y getUserMedia (cámara para la foto de perfil, recortada y comprimida a JPEG con canvas), y un Service Worker
 - **Red y compresión:** MessagePack y protocolo binario propio con `ArrayBuffer`
 - **Despliegue:** Render, Railway o Fly.io
 

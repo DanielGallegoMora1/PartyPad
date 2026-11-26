@@ -94,7 +94,7 @@ Cada conexión indica qué es al abrir el WebSocket: `/ws?rol=pantalla` o `/ws?r
 | `room_created` | `code`, `token` | Sala creada; el token sirve para `resume_room` |
 | `room_resumed` | `code`, `state`, `players` | Sala recuperada |
 | `resume_error` | | El código o el token no valen |
-| `player_joined` | `player` (`id`, `name`, `color`, `avatar`, `connected`) | Entra un jugador |
+| `player_joined` | `player` (`id`, `name`, `color`, `avatar`, `photo`, `connected`) | Entra un jugador. `photo` es su foto de perfil o `null` |
 | `player_status` | `id`, `connected` | Un jugador se desconecta o vuelve |
 | `player_left` | `id` | Un jugador sale, es expulsado o no vuelve a tiempo |
 | `minigames` | `list` (`id`, `name`, `instructions`, `control`, `clock`) | Al crear o recuperar la sala y tras `packs_installed`: los minijuegos de la partida |
@@ -105,7 +105,7 @@ Cada conexión indica qué es al abrir el WebSocket: `/ws?rol=pantalla` o `/ws?r
 | Mensaje | Campos | Qué hace |
 |---|---|---|
 | `room_info` | `code` | Consulta la sala antes de unirse; mientras elige, recibe los cambios de avatares libres |
-| `join_room` | `code`, `name`, `avatar`, `color` | Se une. El nombre tiene como máximo 16 caracteres; el avatar es un índice de `shared/avatares.js` y el color, de `shared/colores.js`. Ninguno de los dos se puede repetir en la sala; sin color, el servidor da el primero libre |
+| `join_room` | `code`, `name`, `avatar`, `color`, `photo` | Se une. El nombre tiene como máximo 16 caracteres; el avatar es un índice de `shared/avatares.js` y el color, de `shared/colores.js`. Ninguno de los dos se puede repetir en la sala; sin color, el servidor da el primero libre. `photo` (opcional) es una foto de perfil en lugar del emoji: con ella, `avatar` es `null` (ver [Foto de perfil](#foto-de-perfil)) |
 | `rejoin` | `code`, `token` | Vuelve con el token guardado en el móvil |
 | `leave_room` | | Sale de la sala |
 | `draw` | `op` (`start`, `add`, `undo` o `clear`), `c` (color), `w` (grosor), `p` (puntos x, y de 0 a 1000) | En Dibuja, los trazos del lienzo; el servidor los reenvía a la pantalla con el `id` del jugador |
@@ -117,7 +117,7 @@ Cada conexión indica qué es al abrir el WebSocket: `/ws?rol=pantalla` o `/ws?r
 |---|---|---|
 | `room_info` | `code`, `exists`, `state`, `full`, `takenAvatars`, `takenColors` | Respuesta a `room_info` y cambios de avatares o colores |
 | `joined` | `code`, `token`, `state`, `hostConnected`, `player` | Unión o reconexión correcta |
-| `join_error` | `reason`: `not_found`, `started`, `full`, `invalid_name`, `invalid_avatar`, `avatar_taken`, `invalid_color`, `color_taken` | No se ha podido unir |
+| `join_error` | `reason`: `not_found`, `started`, `full`, `invalid_name`, `invalid_avatar`, `avatar_taken`, `invalid_color`, `color_taken`, `invalid_photo` | No se ha podido unir |
 | `rejoin_error` | | El token ya no vale; hay que unirse como jugador nuevo |
 | `host_status` | `connected` | La pantalla se desconecta o vuelve |
 | `kicked` | | El anfitrión lo ha expulsado |
@@ -208,6 +208,25 @@ En el mando real (`controller/sensores.js`) la inclinación se lee como mucho ca
 | Binario propio + compresión delta | 4 B | Depende del movimiento: hay que medirlo |
 
 Son tamaños aproximados del contenido del mensaje, sin las cabeceras de WebSocket.
+
+## Foto de perfil
+
+En vez de un emoji, cada jugador puede usar una foto suya. El mando la hace con la cámara frontal (`getUserMedia`, con vista previa en directo en un `<video>`) o, si no hay cámara, la elige de la galería (`<input type="file">`). Después la prepara en un `<canvas>` (`controller/camara.js`):
+
+1. Recorta el cuadrado del centro y lo reduce a **160 × 160** píxeles. La vista previa de la cámara frontal se ve como un espejo, y la foto se guarda igual que se ha visto.
+2. La comprime a **JPEG con calidad 0,8** (`canvas.toDataURL`). Si aun así pasa del límite, baja la calidad hasta 0,4.
+3. La manda como data URL en base64 dentro de `join_room`, y el móvil la guarda para la próxima vez.
+
+El servidor solo acepta un JPEG en base64 de como mucho 40 000 caracteres: la pantalla la pinta tal cual y así no se cuela otra cosa. La reenvía a la pantalla en `player_joined` y en `room_resumed`, una sola vez por jugador, y no a los demás mandos. La pantalla la recorta en círculo en otro canvas en cuanto llega, para que las escenas de Phaser la pinten como una textura más, sin máscaras, con un aro del color del jugador alrededor.
+
+| Formato | Tamaño aproximado |
+|---|---|
+| Foto original de la cámara (12 Mpx, JPEG) | 2-4 MB |
+| 160 × 160 sin comprimir (RGBA) | 100 KB |
+| 160 × 160 en JPEG con calidad 0,8 | 6-12 KB |
+| Lo mismo en base64 (lo que viaja en el JSON) | un 33 % más: 8-16 KB |
+
+Son valores aproximados: conviene medirlos con fotos reales para la memoria. El base64 cuesta un tercio más que mandar los bytes en binario, pero la foto solo viaja una vez al entrar y así va en el mismo mensaje JSON que el nombre y el color.
 
 ## Compresión de los recursos de los packs
 

@@ -5,20 +5,23 @@ import { decode, encodeButton, encodeShake, encodeTilt } from '/shared/protocol.
 import { COLORES } from '/shared/colores.js';
 import { AVATARES } from '/shared/avatares.js';
 import { CONJUNTOS, GROSORES, PINCELES } from '/shared/opciones.js';
+import { abrirCamara, capturar, cerrarCamara, desdeArchivo, hayCamara } from './camara.js';
 import { estadoPermiso, medirAgitado, medirApuntado, medirInclinacion, necesitaPermiso, pedirPermiso } from './sensores.js';
 
 const CLAVE_SESION = 'partypad:sesion'; // { code, token } para reconectarse a la misma sala
 const CLAVE_NOMBRE = 'partypad:nombre'; // para no tener que escribirlo cada vez
 const CLAVE_AVATAR = 'partypad:avatar'; // y el avatar y el color, si siguen libres
 const CLAVE_COLOR = 'partypad:color';
+const CLAVE_FOTO = 'partypad:foto'; // la foto de perfil (data URL de un JPEG pequeño)
+const FOTO = 'foto'; // avatarElegido cuando se usa la foto en vez de un emoji
 
 const $ = (id) => document.getElementById(id);
 
 let socket = null;
-let yo = null; // { id, name, color, avatar } cuando ya está dentro de una sala
+let yo = null; // { id, name, color, avatar, photo } cuando ya está dentro de una sala
 let salaPendiente = normalizar(new URLSearchParams(location.search).get('sala'));
 let ocupados = new Set();
-let avatarElegido = null;
+let avatarElegido = null; // índice de AVATARES, o FOTO
 let colorElegido = null;
 let coloresOcupados = new Set();
 let pulsado = false;
@@ -44,6 +47,8 @@ const guardado = {
     } catch {}
   },
 };
+
+let fotoPerfil = guardado.leer(CLAVE_FOTO); // la última foto de perfil hecha, aunque ahora se use un emoji
 
 function normalizar(code) {
   const limpio = String(code ?? '').toUpperCase().replace(/[^A-Z]/g, '');
@@ -126,10 +131,10 @@ function alRecibir(msg) {
       guardado.guardar(CLAVE_SESION, { code: msg.code, token: msg.token });
       urlSala(msg.code);
       ponerColor(yo.color);
-      $('espera-avatar').textContent = emoji(yo.avatar);
+      pintarCara($('espera-avatar'), yo);
       $('espera-nombre').textContent = yo.name;
       $('espera-sala').textContent = msg.code;
-      $('partida-avatar').textContent = emoji(yo.avatar);
+      pintarCara($('partida-avatar'), yo);
       $('partida-nombre').textContent = yo.name;
       $('aviso-pantalla').hidden = msg.hostConnected;
       // A mitad de partida, el servidor manda justo después la fase en la que está.
@@ -143,6 +148,8 @@ function alRecibir(msg) {
         pedirInfo(salaPendiente);
       } else if (msg.reason === 'invalid_name') {
         $('error-perfil').textContent = 'Escribe un nombre';
+      } else if (msg.reason === 'invalid_photo') {
+        $('error-perfil').textContent = 'No se ha podido usar tu foto. Hazte otra o elige un avatar.';
       } else {
         const textos = { not_found: 'La sala ya no existe', started: 'La partida ya ha empezado', full: 'La sala está llena' };
         errorCodigo(textos[msg.reason] ?? 'No se ha podido entrar', salaPendiente);
@@ -331,8 +338,10 @@ function libreOGuardado(total, ocupadosAhora, clave) {
 function pintarPaleta() {
   const inputs = $('avatares').querySelectorAll('input');
   inputs.forEach((input, i) => (input.disabled = ocupados.has(i)));
+  // La foto nunca está ocupada: si la última vez se usó, se vuelve a usar.
+  if (avatarElegido === null && fotoPerfil && guardado.leer(CLAVE_AVATAR) === FOTO) elegirAvatar(FOTO);
   if (avatarElegido === null || ocupados.has(avatarElegido)) elegirAvatar(libreOGuardado(AVATARES.length, ocupados, CLAVE_AVATAR));
-  if (avatarElegido !== null) inputs[avatarElegido].checked = true;
+  if (Number.isInteger(avatarElegido)) inputs[avatarElegido].checked = true;
 
   const colores = $('colores').querySelectorAll('input');
   colores.forEach((input, i) => (input.disabled = coloresOcupados.has(i)));
@@ -348,9 +357,110 @@ function elegirColor(i) {
 
 function elegirAvatar(i) {
   avatarElegido = i;
-  $('vista-previa').textContent = i === null ? '?' : emoji(i);
+  if (i === FOTO) {
+    for (const input of $('avatares').querySelectorAll('input')) input.checked = false;
+    pintarCara($('vista-previa'), { photo: fotoPerfil });
+  } else pintarCara($('vista-previa'), { avatar: i });
+  $('boton-foto').textContent = fotoPerfil ? '📷 Tu foto' : '📷 Hazte una foto';
+  $('boton-foto').classList.toggle('elegido', i === FOTO);
   $('error-perfil').textContent = '';
 }
+
+// Un avatar de la página (vista previa, espera, ficha de la partida) con la foto o con el emoji.
+// La foto es un data URL de JPEG, ya comprobado: el servidor no deja entrar otra cosa.
+function pintarCara(el, { avatar, photo }) {
+  el.classList.toggle('con-foto', Boolean(photo));
+  el.style.backgroundImage = photo ? `url("${photo}")` : '';
+  el.textContent = photo ? '' : avatar === null || avatar === undefined ? '?' : emoji(avatar);
+}
+
+// Foto de perfil
+
+let streamCamara = null;
+let fotoPendiente = null; // la foto recién hecha, hasta que se acepta
+
+function estadoCamara(fase, texto) {
+  // fase: 'vivo' (se ve la cámara), 'foto' (se ve la foto hecha) o 'sin-camara'
+  $('camara-video').hidden = fase !== 'vivo';
+  $('camara-foto').hidden = fase !== 'foto';
+  $('camara-disparar').hidden = fase !== 'vivo';
+  $('camara-usar').hidden = fase !== 'foto';
+  $('camara-repetir').hidden = fase !== 'foto';
+  $('camara-estado').textContent = texto;
+}
+
+async function encenderCamara() {
+  if (!hayCamara()) {
+    estadoCamara('sin-camara', 'Este navegador no deja usar la cámara aquí. Elige una foto de la galería.');
+    return;
+  }
+  estadoCamara('vivo', 'Abriendo la cámara…');
+  $('camara-disparar').disabled = true;
+  try {
+    streamCamara = await abrirCamara($('camara-video'));
+    if ($('camara').hidden) return apagarCamara(); // se cerró mientras se abría
+    $('camara-disparar').disabled = false;
+    estadoCamara('vivo', 'Pon tu cara dentro del círculo');
+  } catch (err) {
+    const denegado = err?.name === 'NotAllowedError';
+    estadoCamara('sin-camara', denegado ? 'No has dado permiso para usar la cámara. Puedes elegir una foto de la galería.' : 'No se ha podido abrir la cámara. Puedes elegir una foto de la galería.');
+  }
+}
+
+function apagarCamara() {
+  cerrarCamara(streamCamara, $('camara-video'));
+  streamCamara = null;
+}
+
+function enseñarFoto(foto) {
+  fotoPendiente = foto;
+  $('camara-foto').src = foto;
+  estadoCamara('foto', '¿Te gusta?');
+}
+
+function abrirFoto() {
+  $('camara').hidden = false;
+  // Si ya hay una foto, se enseña primero para usarla o repetirla.
+  if (fotoPerfil) enseñarFoto(fotoPerfil);
+  else encenderCamara();
+}
+
+function cerrarFoto() {
+  apagarCamara();
+  fotoPendiente = null;
+  $('camara').hidden = true;
+  $('boton-foto').focus();
+}
+
+$('boton-foto').addEventListener('click', abrirFoto);
+$('camara-cancelar').addEventListener('click', cerrarFoto);
+$('camara-galeria').addEventListener('click', () => $('archivo-foto').click());
+
+$('camara-disparar').addEventListener('click', () => {
+  const foto = capturar($('camara-video'));
+  if (!foto) return estadoCamara('vivo', 'No ha salido bien. Prueba otra vez.');
+  apagarCamara();
+  enseñarFoto(foto);
+});
+
+$('camara-repetir').addEventListener('click', encenderCamara);
+
+$('camara-usar').addEventListener('click', () => {
+  fotoPerfil = fotoPendiente;
+  guardado.guardar(CLAVE_FOTO, fotoPerfil);
+  elegirAvatar(FOTO);
+  cerrarFoto();
+});
+
+$('archivo-foto').addEventListener('change', async (e) => {
+  const archivo = e.target.files?.[0];
+  e.target.value = '';
+  if (!archivo) return;
+  apagarCamara();
+  const foto = await desdeArchivo(archivo).catch(() => null);
+  if (foto) enseñarFoto(foto);
+  else estadoCamara('sin-camara', 'No se ha podido leer esa imagen. Prueba con otra.');
+});
 
 function abrirPerfil(code) {
   $('perfil-sala').textContent = code;
@@ -377,11 +487,20 @@ $('form-perfil').addEventListener('submit', (e) => {
   }
   guardado.guardar(CLAVE_NOMBRE, name);
   guardado.guardar(CLAVE_AVATAR, avatarElegido);
+  const conFoto = avatarElegido === FOTO;
   guardado.guardar(CLAVE_COLOR, colorElegido);
   // El envío del formulario es un toque: buen momento para que iOS pida el permiso de movimiento.
   pedirPermiso();
+  fijarVertical();
   $('unirme').disabled = true;
-  enviar({ type: 'join_room', code: salaPendiente, name, avatar: avatarElegido, color: colorElegido });
+  enviar({
+    type: 'join_room',
+    code: salaPendiente,
+    name,
+    avatar: conFoto ? null : avatarElegido,
+    photo: conFoto ? fotoPerfil : undefined,
+    color: colorElegido,
+  });
 });
 
 // Espera
@@ -431,6 +550,34 @@ function soltarPantalla() {
   bloqueo?.release().catch(() => {});
   bloqueo = null;
 }
+
+// Que la pantalla no gire al inclinar el móvil. El navegador solo deja fijar la orientación en pantalla completa
+// (Android) o con el mando instalado como app, que ya va en vertical por el manifest. La pantalla completa solo se
+// puede pedir desde un toque, y hay que llamarla sin esperar a nada antes, o el navegador la rechaza. En iPhone no
+// hay ni una cosa ni la otra, y se queda como está.
+const esMovil = matchMedia('(pointer: coarse)').matches;
+const instalado = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+
+function fijarVertical() {
+  if (!esMovil || instalado || document.fullscreenElement) return;
+  const raiz = document.documentElement;
+  if (!raiz.requestFullscreen) return;
+  raiz
+    .requestFullscreen({ navigationUI: 'hide' })
+    .then(() => screen.orientation?.lock?.('portrait'))
+    .catch(() => {});
+}
+
+// Si se sale de la pantalla completa (gesto de atrás, cambio de app...), se vuelve a pedir al pulsar el siguiente
+// botón mientras se está en una sala. Solo con botones, no con cualquier toque, para no mover la pantalla en mitad
+// de un minijuego de tocar.
+document.addEventListener(
+  'click',
+  (e) => {
+    if (yo && e.target.closest?.('button')) fijarVertical();
+  },
+  true,
+);
 
 // El bloqueo se pierde al cambiar de app; se recupera al volver si sigue la partida.
 document.addEventListener('visibilitychange', () => {
@@ -640,7 +787,8 @@ function alVotar({ candidates }) {
     b.className = 'candidato';
     b.style.setProperty('--color', COLORES[c.color]?.hex ?? '#888');
     b.innerHTML = '<span class="avatar"></span><span class="nombre"></span>';
-    b.querySelector('.avatar').textContent = emoji(c.avatar);
+    // Las fotos solo llegan a la pantalla grande: aquí, quien la use sale con su inicial.
+    b.querySelector('.avatar').textContent = AVATARES[c.avatar]?.emoji ?? [...c.name][0]?.toUpperCase() ?? '?';
     b.querySelector('.nombre').textContent = c.name;
     b.addEventListener('click', () => {
       enviarBinario(encodeButton(yo.id, c.id, true));

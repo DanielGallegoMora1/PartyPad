@@ -295,6 +295,38 @@ body[data-vista='podio'] .jugador-partida {
   display: flex;
 }
 
+/* Las vistas centradas dejan arriba el sitio de la ficha (2,2rem más el margen), para que no tape el texto */
+:root {
+  --hueco-ficha: calc(max(1rem, env(safe-area-inset-top)) + 3.5rem);
+}
+
+body[data-vista='instrucciones'] .vista-instrucciones,
+body[data-vista='cuenta'] .vista-cuenta,
+body[data-vista='inclinar'] .vista-inclinar,
+body[data-vista='opciones'] .vista-opciones,
+body[data-vista='votar'] .vista-votar,
+body[data-vista='meta'] .vista-meta,
+body[data-vista='partida'] .vista-partida {
+  padding-top: var(--hueco-ficha);
+}
+
+/* En resultados y podio, el aviso del pie va fijo abajo y lo demás queda centrado en la pantalla, con el mismo
+   hueco arriba (la ficha) que abajo (el aviso) */
+body[data-vista='resultados'] .vista-resultados,
+body[data-vista='podio'] .vista-podio {
+  padding-top: var(--hueco-ficha);
+  padding-bottom: var(--hueco-ficha);
+}
+
+.vista-resultados .pie,
+.vista-podio .pie {
+  position: fixed;
+  left: 1.5rem;
+  right: 1.5rem;
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  margin: 0;
+}
+
 .vista-instrucciones,
 .vista-resultados,
 .vista-podio {

@@ -14,6 +14,7 @@ const ARCHIVOS = [
   '/mando/',
   '/mando/main.js',
   '/mando/sensores.js',
+  '/mando/camara.js',
   '/mando/style.css',
   '/mando/manifest.webmanifest',
   '/shared/base.css',

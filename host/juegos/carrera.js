@@ -3,6 +3,7 @@
 // suban suaves a 60 fps. Cuanto más fuerte agita, más grande es la llama, más humo y más tiembla.
 import * as Phaser from '/lib/phaser/phaser.esm.min.js';
 import * as sonido from '../sonido.js';
+import { retrato } from './comun.js';
 
 const CIELO_ARRIBA = 0x070514;
 const CIELO_ABAJO = 0x3b1f6e;
@@ -14,7 +15,6 @@ const MEDALLAS = [0xffd23f, 0xd9d9e8, 0xe0975a]; // oro, plata y bronce; el rest
 const SUAVIZADO = 6; // cuanto más alto, antes alcanza el cohete su posición real
 
 const numero = (hex) => Phaser.Display.Color.HexStringToColor(hex).color;
-const inicial = (nombre) => [...nombre][0]?.toUpperCase() ?? '?';
 
 export class Carrera extends Phaser.Scene {
   init({ jugadores = [], inicio = {} }) {
@@ -189,14 +189,13 @@ export class Carrera extends Phaser.Scene {
     g.fillStyle(c.color).fillCircle(0, -h * 0.04, w * 0.33);
     g.fillStyle(VENTANA).fillCircle(0, -h * 0.04, w * 0.26);
 
-    const letra = this.add
-      .text(0, -h * 0.04, c.emoji ?? inicial(c.name), {
-        fontFamily: 'Fredoka',
-        fontSize: `${Math.round(w * 0.34)}px`,
-        fontStyle: '700',
-        color: TEXTO,
-      })
-      .setOrigin(0.5);
+    // Con foto, la cara asoma por la ventanilla
+    const letra = retrato(this, 0, -h * 0.04, w * 0.33, c, {
+      fontFamily: 'Fredoka',
+      fontSize: `${Math.round(w * 0.34)}px`,
+      fontStyle: '700',
+      color: TEXTO,
+    });
 
     return this.add.container(c.x, c.yInicio, [c.llama, g, letra]);
   }

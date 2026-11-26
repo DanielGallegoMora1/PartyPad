@@ -1,6 +1,6 @@
 // Machaca en la pantalla: un globo por jugador que se hincha con cada pulsación. El que va primero lleva corona.
 import * as Phaser from '/lib/phaser/phaser.esm.min.js';
-import { TEXTO_SUAVE, cara, estilo, jugadoresDe, rejilla, texturas, TEXTO_OSCURO } from './comun.js';
+import { TEXTO_SUAVE, estilo, jugadoresDe, rejilla, retrato, texturas, TEXTO_OSCURO } from './comun.js';
 import * as sonido from '../sonido.js';
 
 const LLENO = 70; // toques con los que el globo llega a su tamaño máximo
@@ -48,7 +48,7 @@ export class Machaca extends Phaser.Scene {
       j.globo = this.add.container(x, y, [
         this.add.ellipse(0, 0, 100, 118, j.color),
         this.add.ellipse(0, 0, 30, 36, 0xffffff, 0.25),
-        this.add.text(0, 0, cara(j), estilo(lado * 0.2, TEXTO_OSCURO, '700')).setOrigin(0.5),
+        retrato(this, 0, 0, lado * 0.12, j, estilo(lado * 0.2, TEXTO_OSCURO, '700')),
       ]);
       j.nombre = this.add.text(x, y + lado * 0.42, j.name, { ...estilo(Math.min(lado * 0.11, 22), '#ffffff'), stroke: '#1a3a6a', strokeThickness: 4 }).setOrigin(0.5);
       j.cuenta = this.add.text(x, y + lado * 0.42 + Math.min(lado * 0.13, 26), '0', { ...estilo(Math.min(lado * 0.13, 26), '#ffffff', '700'), stroke: '#1a3a6a', strokeThickness: 4 }).setOrigin(0.5);
@@ -67,10 +67,12 @@ export class Machaca extends Phaser.Scene {
       if (!j.globo) continue;
       const lleno = Math.min(1, Math.sqrt(j.mostrado / LLENO));
       const ancho = this.lado * (0.18 + 0.5 * lleno);
-      const [cuerpo, brillo, texto] = j.globo.list;
+      const [cuerpo, brillo, cara] = j.globo.list;
       cuerpo.setScale(ancho / 100);
       brillo.setScale(ancho / 100).setPosition(-ancho * 0.2, -ancho * 0.25);
-      texto.setFontSize(Math.max(12, ancho * 0.42));
+      // La cara crece con el globo: el emoji cambiando el tamaño de letra, y la foto, el de la imagen.
+      if (j.foto) cara.setDisplaySize(ancho * 0.7, ancho * 0.7);
+      else cara.setFontSize(Math.max(12, ancho * 0.42));
       const cima = j.base.y - this.lado * 0.08 - ancho * 0.59;
       j.globo.setPosition(j.base.x, cima + ancho * 0.59 - this.lado * 0.1);
       j.hilo.clear().lineStyle(2, 0xffffff, 0.4).lineBetween(j.base.x, j.globo.y + ancho * 0.59, j.base.x, j.base.y + this.lado * 0.3);

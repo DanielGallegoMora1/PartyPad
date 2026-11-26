@@ -68,6 +68,7 @@ Página web móvil que se abre al escanear el QR. Se instala como PWA para que c
 - **Interfaz táctil:** botones grandes, usable con una mano y en vertical.
 - **Sensores:** `DeviceMotionEvent` (acelerómetro) y `DeviceOrientationEvent` (giroscopio).
 - **Vibración:** `navigator.vibrate()` para avisos y penalizaciones.
+- **Cámara:** `getUserMedia` con la cámara frontal para hacerse una foto de perfil, que se recorta y se comprime a JPEG en un `<canvas>` (ver [Foto de perfil](03-protocolo.md#foto-de-perfil)).
 - **Service Worker:** guarda en caché los recursos del mando con un número de versión. La versión la pone el servidor (`server/pwa.js`): es un hash de los archivos que se guardan, así que cualquier cambio en el mando da una versión nueva, el móvil instala el Service Worker nuevo y borra la caché anterior. En producción sirve primero de la caché; en desarrollo, primero de la red. Con `manifest.webmanifest` y sus iconos, el mando se puede instalar como app.
 
 ## Tecnologías y por qué las elegimos

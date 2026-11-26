@@ -14,7 +14,7 @@ const $ = (id) => document.getElementById(id);
 
 let socket = null;
 let codigo = null;
-let jugadores = new Map(); // id → { id, name, color, avatar, connected }
+let jugadores = new Map(); // id → { id, name, color, avatar, photo, connected }
 let packsListos = []; // ids de los packs descargados y cargados
 let minijuegos = []; // los de la próxima partida, según el servidor
 
@@ -55,6 +55,37 @@ function avisar(texto, ms = 3000) {
 const enviar = (msg) => socket?.readyState === WebSocket.OPEN && socket.send(JSON.stringify(msg));
 const colorDe = (j) => COLORES[j.color]?.hex ?? COLORES[0].hex;
 const emojiDe = (j) => AVATARES[j.avatar]?.emoji ?? '?';
+
+// Fotos de perfil. Para Phaser, cada foto se recorta en círculo en un canvas en cuanto llega, así las escenas solo
+// tienen que pintarla como textura, sin máscaras. Se guarda por data URL: si llega la misma foto, no se repite.
+const LADO_FOTO = 160;
+const fotos = new Map(); // data URL → canvas con la foto en círculo (o null mientras se carga)
+
+function prepararFoto(src) {
+  if (!src || fotos.has(src)) return;
+  fotos.set(src, null);
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = LADO_FOTO;
+    const ctx = canvas.getContext('2d');
+    ctx.beginPath();
+    ctx.arc(LADO_FOTO / 2, LADO_FOTO / 2, LADO_FOTO / 2, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(img, 0, 0, LADO_FOTO, LADO_FOTO);
+    fotos.set(src, canvas);
+  };
+  img.onerror = () => fotos.delete(src);
+  img.src = src;
+}
+
+// Un avatar en HTML (lobby, resultados, podio): la foto de fondo o el emoji.
+function pintarAvatar(el, j) {
+  el.style.setProperty('--color', colorDe(j));
+  el.classList.toggle('con-foto', Boolean(j.photo));
+  el.style.backgroundImage = j.photo ? `url("${j.photo}")` : '';
+  el.textContent = j.photo ? '' : emojiDe(j);
+}
 
 // Conexión
 
@@ -112,6 +143,7 @@ function alRecibir(msg) {
       break;
     case 'player_joined':
       jugadores.set(msg.player.id, msg.player);
+      prepararFoto(msg.player.photo);
       pintarLobby();
       sonido.unirse();
       break;
@@ -260,6 +292,7 @@ function pintarMinijuegos() {
 function entrarEnSala(code, state, players) {
   codigo = code;
   jugadores = new Map(players.map((p) => [p.id, p]));
+  for (const p of players) prepararFoto(p.photo);
 
   $('codigo').replaceChildren(
     ...[...code].map((letra) => Object.assign(document.createElement('span'), { textContent: letra })),
@@ -292,8 +325,7 @@ function pintarLobby() {
 
     const avatar = document.createElement('span');
     avatar.className = 'avatar';
-    avatar.style.setProperty('--color', colorDe(j));
-    avatar.textContent = emojiDe(j);
+    pintarAvatar(avatar, j);
 
     const nombre = document.createElement('span');
     nombre.className = 'nombre';
@@ -301,7 +333,7 @@ function pintarLobby() {
 
     const estado = document.createElement('span');
     estado.className = 'estado-jugador';
-    estado.textContent = j.connected ? AVATARES[j.avatar]?.nombre ?? '' : 'Reconectando…';
+    estado.textContent = j.connected ? (j.photo ? 'Con foto' : AVATARES[j.avatar]?.nombre ?? '') : 'Reconectando…';
 
     const expulsar = document.createElement('button');
     expulsar.className = 'expulsar';
@@ -347,7 +379,14 @@ let ultimaCuenta = null;
 const escenario = $('escenario');
 const fase = (nombre) => (escenario.dataset.fase = nombre);
 const jugadoresJuego = () =>
-  [...jugadores.values()].map((j) => ({ id: j.id, name: j.name, hex: colorDe(j), emoji: emojiDe(j), connected: j.connected }));
+  [...jugadores.values()].map((j) => ({
+    id: j.id,
+    name: j.name,
+    hex: colorDe(j),
+    emoji: j.photo ? undefined : emojiDe(j), // con foto, donde no se pueda pintar la foto sale su inicial
+    foto: fotos.get(j.photo) ?? undefined, // canvas con la foto en círculo
+    connected: j.connected,
+  }));
 
 // Vuelve a lanzar la animación CSS de un elemento.
 function reanimar(el) {
@@ -417,8 +456,7 @@ function alEmpezarRonda(msg) {
 function avatar(j) {
   const el = document.createElement('span');
   el.className = 'avatar';
-  el.style.setProperty('--color', colorDe(j));
-  el.textContent = emojiDe(j);
+  pintarAvatar(el, j);
   return el;
 }
 

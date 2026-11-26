@@ -2,7 +2,7 @@
 // canción es el del servidor (time), avanzado aquí entre mensajes para que las notas bajen suaves.
 // A la derecha, el marcador con los puntos, la racha y la última pulsación de cada uno.
 import * as Phaser from '/lib/phaser/phaser.esm.min.js';
-import { TEXTO, cara, estilo, jugadoresDe, texturas } from './comun.js';
+import { TEXTO, estilo, jugadoresDe, retrato, texturas } from './comun.js';
 import * as sonido from '../sonido.js';
 
 const COLORES_NOTA = [0xff4d6d, 0xff8c42, 0xffd23f, 0x3ddc84, 0x2ec4b6, 0x4d96ff, 0xb388ff, 0xf15bb5];
@@ -85,7 +85,7 @@ export class Ritmo extends Phaser.Scene {
       const x = this.marcadorX;
       this.filas.push(
         this.add.circle(x + fila * 0.4, y, fila * 0.38, j.color).setAlpha(j.conectado ? 1 : 0.4),
-        this.add.text(x + fila * 0.4, y, cara(j), estilo(fila * 0.42)).setOrigin(0.5),
+        retrato(this, x + fila * 0.4, y, fila * 0.38, j, estilo(fila * 0.42)).setAlpha(j.conectado ? 1 : 0.4),
         this.add.text(x + fila * 1.0, y, j.name, estilo(fila * 0.42)).setOrigin(0, 0.5),
         this.add.text(x + this.marcadorW * 0.55, y, j.racha > 2 ? `x${j.racha}` : '', estilo(fila * 0.4, '#ffb547', '700')).setOrigin(0, 0.5),
         this.add.text(x + this.marcadorW * 0.72, y, MARCAS[j.ultimo] ?? '', estilo(fila * 0.45)).setOrigin(0.5),

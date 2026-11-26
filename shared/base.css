@@ -182,6 +182,14 @@ p {
   box-shadow: inset 0 -0.25em 0 rgb(0 0 0 / 0.18);
 }
 
+/* Con foto de perfil (la imagen va en background-image): la foto llena el círculo y un aro del color del jugador
+   la rodea, para seguir distinguiendo a cada uno por su color */
+.avatar.con-foto {
+  background-size: cover;
+  background-position: center;
+  border: 0.18em solid var(--color);
+}
+
 /* Fondo con formas flotando */
 
 .fondo {

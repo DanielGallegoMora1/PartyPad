@@ -380,6 +380,7 @@ $('form-perfil').addEventListener('submit', (e) => {
   guardado.guardar(CLAVE_COLOR, colorElegido);
   // El envío del formulario es un toque: buen momento para que iOS pida el permiso de movimiento.
   pedirPermiso();
+  fijarVertical();
   $('unirme').disabled = true;
   enviar({ type: 'join_room', code: salaPendiente, name, avatar: avatarElegido, color: colorElegido });
 });
@@ -431,6 +432,34 @@ function soltarPantalla() {
   bloqueo?.release().catch(() => {});
   bloqueo = null;
 }
+
+// Que la pantalla no gire al inclinar el móvil. El navegador solo deja fijar la orientación en pantalla completa
+// (Android) o con el mando instalado como app, que ya va en vertical por el manifest. La pantalla completa solo se
+// puede pedir desde un toque, y hay que llamarla sin esperar a nada antes, o el navegador la rechaza. En iPhone no
+// hay ni una cosa ni la otra, y se queda como está.
+const esMovil = matchMedia('(pointer: coarse)').matches;
+const instalado = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+
+function fijarVertical() {
+  if (!esMovil || instalado || document.fullscreenElement) return;
+  const raiz = document.documentElement;
+  if (!raiz.requestFullscreen) return;
+  raiz
+    .requestFullscreen({ navigationUI: 'hide' })
+    .then(() => screen.orientation?.lock?.('portrait'))
+    .catch(() => {});
+}
+
+// Si se sale de la pantalla completa (gesto de atrás, cambio de app...), se vuelve a pedir al pulsar el siguiente
+// botón mientras se está en una sala. Solo con botones, no con cualquier toque, para no mover la pantalla en mitad
+// de un minijuego de tocar.
+document.addEventListener(
+  'click',
+  (e) => {
+    if (yo && e.target.closest?.('button')) fijarVertical();
+  },
+  true,
+);
 
 // El bloqueo se pierde al cambiar de app; se recupera al volver si sigue la partida.
 document.addEventListener('visibilitychange', () => {

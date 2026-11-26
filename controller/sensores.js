@@ -150,45 +150,11 @@ function giroPantalla() {
   return ((angulo % 360) + 360) % 360;
 }
 
-const enHorizontal = (giro) => giro % 180 !== 0;
-
-const INCLINACION_POSTURA = 0.25; // seno de unos 15°: menos que esto, el móvil está casi plano
-const GIRADO_DE_LADO = 0.7; // seno de unos 45°: un móvil calibrado en vertical y tan de lado se ha puesto en horizontal
-
-// Cómo se sujeta el móvil de verdad (0, 90, 180 o 270, como el giro de la pantalla), a partir de u, el "arriba" del
-// mundo visto desde el móvil. Al sujetarlo, el borde de arriba de lo que se mira queda más alto que el de abajo: en
-// horizontal es uno de los lados del móvil. Así el control va con el móvil aunque la pantalla no haya girado (giro
-// automático desactivado, app instalada bloqueada en vertical...). Casi plano no se sabe, y se usa la pantalla.
-function giroPostura(u) {
-  if (Math.max(Math.abs(u.x), Math.abs(u.y)) < INCLINACION_POSTURA) return giroPantalla();
-  if (Math.abs(u.x) > Math.abs(u.y)) return u.x > 0 ? 90 : 270;
-  return u.y > 0 ? 0 : 180;
-}
-
-// Los juegos de giroscopio se juegan en horizontal: si se calibró en vertical y luego se pone el móvil de lado, hay
-// que volver a calibrar con la postura nueva. Esto lo ve el sensor aunque la pantalla no gire.
-const seHaPuestoEnHorizontal = (neutro, u) =>
-  neutro && !enHorizontal(neutro.giro) && Math.abs(u.x) > GIRADO_DE_LADO && Math.abs(u.x) > Math.abs(u.y);
-
-// Y si la pantalla gira a horizontal, también. Devuelve la función para dejar de escuchar.
-
-function alPonerEnHorizontal(neutro, recalibrar) {
-  const alGirar = () => {
-    const actual = neutro();
-    if (actual && !enHorizontal(actual.giro) && enHorizontal(giroPantalla())) recalibrar();
-  };
-  const origen = screen.orientation ?? window;
-  const evento = screen.orientation ? 'change' : 'orientationchange';
-  origen.addEventListener(evento, alGirar);
-  return () => origen.removeEventListener(evento, alGirar);
-}
-
 // Inclinar. x e y entre -1 y 1: x positivo hacia la derecha, y positivo hacia abajo (hacia el jugador).
 // La postura con la que se empieza cuenta como plana, para no tener que sujetar el móvil horizontal.
 // Se calcula con el vector de gravedad y no restando ángulos: así funciona igual aunque el móvil esté casi
 // vertical, donde beta y gamma dan saltos. Si al calibrar el móvil está en horizontal, los ejes se giran con
-// él (ver giroPostura); si gira después (al inclinarlo mucho), se mantienen, para que el control no cambie a mitad.
-// Solo se recalibra al pasar de vertical a horizontal, que es como se juega.
+// la pantalla; si gira después (al inclinarlo mucho), se mantienen, para que el control no cambie a mitad.
 // alCambiar(x, y) para pintar el nivel; alEnviar(x, y) cuando hay que mandarlo al servidor.
 export function medirInclinacion({ alCambiar, alEnviar }) {
   let x = 0;
@@ -198,19 +164,17 @@ export function medirInclinacion({ alCambiar, alEnviar }) {
   let ultimaLectura = 0;
   const escala = Math.sin(GRADOS_MAX * RAD);
   const cuenta = contador(alEnviar);
-  const dejarDeEscuchar = alPonerEnHorizontal(() => neutro, () => (neutro = null));
 
   function alOrientar(e) {
     if (e.beta == null || e.gamma == null) return;
     ultimaLectura = performance.now();
     const u = arriba(e.beta, e.gamma);
-    if (seHaPuestoEnHorizontal(neutro, u)) neutro = null;
-    neutro ??= { ...ejes(u), giro: giroPostura(u) };
+    neutro ??= { ...ejes(u), giro: giroPantalla() * RAD };
     // La bola rueda hacia donde baja el móvil: al contrario de "arriba".
     const px = limitar(-punto(u, neutro.e1) / escala);
     const py = limitar(punto(u, neutro.e2) / escala);
-    const c = Math.cos(neutro.giro * RAD);
-    const s = Math.sin(neutro.giro * RAD);
+    const c = Math.cos(neutro.giro);
+    const s = Math.sin(neutro.giro);
     x = sinZonaMuerta(limitar(px * c + py * s));
     y = sinZonaMuerta(limitar(-px * s + py * c));
   }
@@ -247,7 +211,6 @@ export function medirInclinacion({ alCambiar, alEnviar }) {
     parar() {
       clearInterval(intervalo);
       window.removeEventListener('deviceorientation', alOrientar);
-      dejarDeEscuchar();
       if (enviado.x || enviado.y) cuenta.enviar(0, 0);
     },
   };
@@ -258,47 +221,24 @@ const GRADOS_APUNTAR_Y = 20; // y arriba o abajo
 const UMBRAL_APUNTAR = 1; // la puntería necesita más precisión que la inclinación
 const SUAVIZADO_APUNTAR = 0.45; // de 0 a 1: cuánto se acerca la mirilla a la lectura nueva en cada paso (filtra el temblor)
 
-// Hacia dónde apunta el borde de arriba de la pantalla, como rumbo (giro a los lados, en grados, creciendo hacia la
-// izquierda) y elevación (cuánto se levanta, en grados). Se sacan los ejes x e y del móvil vistos desde el mundo
-// (x al este, y al norte, z hacia arriba), que son las dos primeras columnas de la matriz de giro de
-// DeviceOrientation, y se mezclan según el giro de la pantalla: en vertical el borde de arriba es el eje y del
-// móvil y en horizontal, el x.
-function direccion(alpha, beta, gamma, giro) {
-  const [ca, sa] = [Math.cos(alpha * RAD), Math.sin(alpha * RAD)];
-  const [cb, sb] = [Math.cos(beta * RAD), Math.sin(beta * RAD)];
-  const [cg, sg] = [Math.cos(gamma * RAD), Math.sin(gamma * RAD)];
-  const ex = { x: ca * cg - sa * sb * sg, y: sa * cg + ca * sb * sg, z: -cb * sg };
-  const ey = { x: -sa * cb, y: ca * cb, z: sb };
-  const c = Math.cos(giro * RAD);
-  const s = Math.sin(giro * RAD);
-  const f = { x: ey.x * c + ex.x * s, y: ey.y * c + ex.y * s, z: ey.z * c + ex.z * s };
-  return { rumbo: Math.atan2(-f.x, f.y) / RAD, elevacion: Math.asin(limitar(f.z)) / RAD };
-}
-
 // Apuntar: el móvil como un mando de la tele. x e y entre -1 y 1, 0 en el centro. Girar el móvil a los lados
-// mueve la mirilla en horizontal y levantar o bajar la punta (el borde de arriba de la pantalla, sea en vertical
-// o en horizontal), en vertical. La postura con la que se empieza apunta al centro, y se vuelve a calibrar al
-// pasar de vertical a horizontal. Sin giroscopio, el dedo hace de ratón: mover(dx, dy) desplaza la mirilla.
+// (alpha) mueve la mirilla en horizontal y levantar o bajar la punta (beta), en vertical. La postura con la que se
+// empieza apunta al centro. Sin giroscopio, el dedo hace de ratón: mover(dx, dy) desplaza la mirilla.
 export function medirApuntado({ alCambiar, alEnviar }) {
   let x = 0;
   let y = 0;
   let objetivo = { x: 0, y: 0 }; // lo que dice el sensor; la mirilla se acerca poco a poco para no temblar
-  let neutro = null; // { rumbo, elevacion, giro }
+  let neutro = null;
   let enviado = { x: 0, y: 0 }; // cuantizado
   let ultimaLectura = 0;
   const cuenta = contador(alEnviar);
-  const dejarDeEscuchar = alPonerEnHorizontal(() => neutro, () => (neutro = null));
 
   function alOrientar(e) {
-    if (e.alpha == null || e.beta == null || e.gamma == null) return;
+    if (e.alpha == null || e.beta == null) return;
     ultimaLectura = performance.now();
-    const u = arriba(e.beta, e.gamma);
-    if (seHaPuestoEnHorizontal(neutro, u)) neutro = null;
-    const giroInicial = neutro?.giro ?? giroPostura(u);
-    const { rumbo, elevacion } = direccion(e.alpha, e.beta, e.gamma, giroInicial);
-    neutro ??= { rumbo, elevacion, giro: giroInicial };
-    const giro = ((rumbo - neutro.rumbo + 540) % 360) - 180; // de -180 a 180, sin saltos al pasar por 0
-    objetivo = { x: limitar(-giro / GRADOS_APUNTAR_X), y: limitar(-(elevacion - neutro.elevacion) / GRADOS_APUNTAR_Y) };
+    neutro ??= { alpha: e.alpha, beta: e.beta };
+    const giro = ((e.alpha - neutro.alpha + 540) % 360) - 180; // de -180 a 180, sin saltos al pasar por 0
+    objetivo = { x: limitar(-giro / GRADOS_APUNTAR_X), y: limitar(-(e.beta - neutro.beta) / GRADOS_APUNTAR_Y) };
   }
 
   const hayGiroscopio = () => performance.now() - ultimaLectura < SIN_SENSOR;
@@ -335,7 +275,6 @@ export function medirApuntado({ alCambiar, alEnviar }) {
     parar() {
       clearInterval(intervalo);
       window.removeEventListener('deviceorientation', alOrientar);
-      dejarDeEscuchar();
     },
   };
 }
